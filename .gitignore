@@ -1,0 +1,17 @@
+.env
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+logs/
+airflow-webserver.pid
+ecommerce_dbt/target/
+ecommerce_dbt/dbt_packages/
+

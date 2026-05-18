@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: Order-level fact table that combines order status, payments, item rollups, delivery timing, and review score.
+    columns:
+      - name: order_id
+        description: Unique order identifier.
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Order-level customer identifier.
+        tests:
+          - not_null
+      - name: customer_unique_id
+        description: Stable customer identifier across repeat purchases.
+        tests:
+          - not_null
+      - name: order_status
+        description: Final or current order status.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["approved", "canceled", "created", "delivered", "invoiced", "processing", "shipped", "unavailable"]
+      - name: order_value
+        description: Total paid order value aggregated from payment records.
+        tests:
+          - not_null
+      - name: delivery_days
+        description: Days from purchase to customer delivery.
+      - name: review_score
+        description: Average order review score when reviews exist.
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+  - name: dim_customers
+    description: Customer dimension at the customer_unique_id grain with location, order count, and spend.
+    columns:
+      - name: customer_unique_id
+        description: Stable customer identifier and primary key for the customer mart.
+        tests:
+          - not_null
+          - unique
+      - name: customer_state
+        description: Two-letter customer state.
+        tests:
+          - not_null
+      - name: order_count
+        description: Count of non-canceled and non-unavailable orders.
+      - name: total_spend
+        description: Sum of completed order value for the customer.
+        tests:
+          - not_null
+  - name: dim_products
+    description: Product dimension with product attributes, translated category, review quality, and proxy return rate.
+    columns:
+      - name: product_id
+        description: Product identifier and primary key for the product mart.
+        tests:
+          - not_null
+          - unique
+      - name: product_category
+        description: English product category, with unknown fallback.
+        tests:
+          - not_null
+      - name: average_review_score
+        description: Average review score across orders containing the product.
+      - name: return_rate
+        description: Proxy return rate measured as the share of line items in canceled or unavailable orders.
+        tests:
+          - not_null
+  - name: mrt_rfm
+    description: Customer RFM scoring mart that uses SQL window functions to bucket recency, frequency, and monetary value.
+    columns:
+      - name: customer_unique_id
+        description: Stable customer identifier used as the mart key.
+        tests:
+          - not_null
+          - unique
+      - name: recency_days
+        description: Number of days between the customer's most recent purchase and the latest purchase date in the dataset.
+        tests:
+          - not_null
+      - name: frequency
+        description: Count of non-canceled orders for the customer.
+        tests:
+          - not_null
+      - name: monetary
+        description: Customer spend across non-canceled orders.
+        tests:
+          - not_null
+      - name: monetary_tier
+        description: Simplified spend band derived from the monetary score.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["High", "Low", "Mid", "VIP"]
+      - name: segment
+        description: Human-readable customer segment based on RFM scoring.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["At Risk", "Champions", "Hibernating", "Loyal", "New", "Potential Loyalist"]
+

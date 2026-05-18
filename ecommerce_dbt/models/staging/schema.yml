@@ -1,0 +1,176 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw Olist CSV extracts loaded directly from Kaggle into PostgreSQL.
+    schema: raw
+    tables:
+      - name: olist_customers_dataset
+        description: Customer master records at the order-customer grain.
+      - name: olist_geolocation_dataset
+        description: Zip code latitude and longitude reference table.
+      - name: olist_order_items_dataset
+        description: Order line items with product, seller, price, and freight data.
+      - name: olist_order_payments_dataset
+        description: Order payment events by payment method.
+      - name: olist_order_reviews_dataset
+        description: Order review scores and optional comments.
+      - name: olist_orders_dataset
+        description: Core order status lifecycle table.
+      - name: olist_products_dataset
+        description: Product catalog attributes.
+      - name: olist_sellers_dataset
+        description: Seller location reference table.
+      - name: product_category_name_translation
+        description: Portuguese to English product category mapping.
+
+models:
+  - name: stg_olist_customers
+    description: Clean customer dimension staging model.
+    columns:
+      - name: customer_id
+        description: Order-level customer identifier from Olist.
+        tests:
+          - not_null
+          - unique
+      - name: customer_unique_id
+        description: Stable customer identifier across multiple orders.
+        tests:
+          - not_null
+      - name: state
+        description: Two-letter Brazilian state abbreviation.
+        tests:
+          - not_null
+  - name: stg_olist_geolocation
+    description: Clean geolocation reference data keyed by zip code prefix.
+    columns:
+      - name: zip_code_prefix
+        description: Customer or seller zip code prefix.
+        tests:
+          - not_null
+      - name: latitude
+        description: Latitude in decimal degrees.
+      - name: longitude
+        description: Longitude in decimal degrees.
+  - name: stg_olist_order_items
+    description: Clean order item staging model.
+    columns:
+      - name: order_line_key
+        description: Derived unique key for the order line item grain.
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Order identifier.
+        tests:
+          - not_null
+      - name: order_item_id
+        description: Line-item sequence within an order.
+        tests:
+          - not_null
+      - name: product_id
+        description: Product identifier on the order item.
+        tests:
+          - not_null
+      - name: seller_id
+        description: Seller identifier on the order item.
+        tests:
+          - not_null
+      - name: price
+        description: Item price before freight.
+        tests:
+          - not_null
+  - name: stg_olist_order_payments
+    description: Clean order payments staging model.
+    columns:
+      - name: payment_key
+        description: Derived unique key for the payment row grain.
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Order identifier.
+        tests:
+          - not_null
+      - name: payment_type
+        description: Payment method used for the order transaction.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["boleto", "credit_card", "debit_card", "not_defined", "voucher"]
+      - name: payment_value
+        description: Payment amount captured for the order payment row.
+        tests:
+          - not_null
+  - name: stg_olist_order_reviews
+    description: Clean order reviews staging model.
+    columns:
+      - name: review_id
+        description: Review event identifier.
+        tests:
+          - not_null
+      - name: order_id
+        description: Order identifier linked to the review.
+        tests:
+          - not_null
+      - name: review_score
+        description: Review score from 1 to 5.
+        tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+  - name: stg_olist_orders
+    description: Clean orders staging model.
+    columns:
+      - name: order_id
+        description: Primary order identifier.
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Customer identifier associated with the order.
+        tests:
+          - not_null
+      - name: order_status
+        description: Current order status in the order lifecycle.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["approved", "canceled", "created", "delivered", "invoiced", "processing", "shipped", "unavailable"]
+      - name: purchased_at
+        description: Timestamp when the order was placed.
+        tests:
+          - not_null
+  - name: stg_olist_products
+    description: Clean product catalog staging model.
+    columns:
+      - name: product_id
+        description: Product identifier.
+        tests:
+          - not_null
+          - unique
+      - name: product_category_name
+        description: Native Portuguese product category name from Olist.
+  - name: stg_olist_sellers
+    description: Clean seller reference staging model.
+    columns:
+      - name: seller_id
+        description: Seller identifier.
+        tests:
+          - not_null
+          - unique
+      - name: state
+        description: Two-letter seller state.
+        tests:
+          - not_null
+  - name: stg_product_category_name_translation
+    description: Product category translation reference.
+    columns:
+      - name: product_category_name
+        description: Native product category name.
+        tests:
+          - not_null
+          - unique
+      - name: product_category_name_english
+        description: English translation used for analytics reporting.
+        tests:
+          - not_null
